@@ -71,6 +71,33 @@
   <li><b>Fuses.</b> F1 (40 A) protects the battery and main cable. F2 (5 A) protects the electronics branch. Each motor channel has its own 10 A fuse, so one failed channel does not stop the other five.</li>
 </ul>
 
+<h2 style="break-before:page; margin-top:0">Component list</h2>
+<p>References match the schematic in Figure 1.</p>
+<table>
+  <tr><th>Ref</th><th>Component</th><th>Rating</th><th>Qty</th></tr>
+  <tr><td>BT1</td><td>Battery</td><td>7S Li-ion, 25.9 V nominal (21 V to 29.4 V), 20 Ah</td><td>1</td></tr>
+  <tr><td>F1</td><td>Main fuse</td><td>40 A</td><td>1</td></tr>
+  <tr><td>F2</td><td>Electronics fuse</td><td>5 A</td><td>1</td></tr>
+  <tr><td>F11 to F16</td><td>Motor channel fuses</td><td>10 A</td><td>6</td></tr>
+  <tr><td>K1</td><td>Precharge relay</td><td>24 V coil</td><td>1</td></tr>
+  <tr><td>K2</td><td>Main contactor</td><td>24 V coil, 40 A contacts</td><td>1</td></tr>
+  <tr><td>R1</td><td>Precharge resistor</td><td>10 Ω</td><td>1</td></tr>
+  <tr><td>C1</td><td>Motor bus capacitor</td><td>4700 µF, 50 V</td><td>1</td></tr>
+  <tr><td>R2</td><td>Bus bleed resistor</td><td>2.2 kΩ</td><td>1</td></tr>
+  <tr><td>SW1</td><td>Emergency stop</td><td>Mushroom push button, normally closed</td><td>1</td></tr>
+  <tr><td>D1, D2</td><td>Flyback diodes on the relay coils</td><td></td><td>2</td></tr>
+  <tr><td>Q1, Q2</td><td>Low-side MOSFETs switching the relay coils</td><td></td><td>2</td></tr>
+  <tr><td>U1</td><td>Buck converter, 12 V rail</td><td>24 V to 12 V, 3 A</td><td>1</td></tr>
+  <tr><td>U2</td><td>Buck converter, 5 V rail</td><td>24 V to 5 V, 3 A</td><td>1</td></tr>
+  <tr><td>U3</td><td>Linear regulator, 3.3 V rail</td><td>5 V to 3.3 V, 1 A</td><td>1</td></tr>
+  <tr><td>U4</td><td>Microcontroller</td><td>ESP32</td><td>1</td></tr>
+  <tr><td>U5</td><td>Battery under-voltage comparator</td><td>Off below 21 V, on above 23 V</td><td>1</td></tr>
+  <tr><td>U6</td><td>Safety logic</td><td>Gates the relay coils, commands the brake</td><td>1</td></tr>
+  <tr><td>U11 to U16</td><td>Motor drivers</td><td>H-bridge, 24 V, 15 A</td><td>6</td></tr>
+  <tr><td>M1 to M6</td><td>Hub motors</td><td>24 V, 100 W, 6 N·m, 100 RPM</td><td>6</td></tr>
+  <tr><td>J1</td><td>Rail connectors to the other subsystems</td><td>M12; 12 V, 5 V, 3.3 V, ground</td><td>1</td></tr>
+</table>
+
 <h2 style="break-before:page; margin-top:0">Numbers behind the design</h2>
 <table>
   <tr><th>Quantity</th><th>Calculation</th><th>Result</th></tr>

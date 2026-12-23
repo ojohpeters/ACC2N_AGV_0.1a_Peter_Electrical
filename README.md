@@ -37,6 +37,34 @@ Design decisions:
 - **Precharge.** The 4700 µF bus capacitor is charged through 10 Ω for 0.2 s before the main contactor closes, so the contactor never closes onto an empty capacitor.
 - **Fuses.** F1 40 A protects the battery and main cable. F2 5 A protects the electronics branch. Each motor channel has its own 10 A fuse, so one failed channel does not stop the other five.
 
+## Component list
+
+References match the schematic.
+
+| Ref | Component | Rating | Qty |
+|---|---|---|---|
+| BT1 | Battery | 7S Li-ion, 25.9 V nominal (21 V to 29.4 V), 20 Ah | 1 |
+| F1 | Main fuse | 40 A | 1 |
+| F2 | Electronics fuse | 5 A | 1 |
+| F11 to F16 | Motor channel fuses | 10 A | 6 |
+| K1 | Precharge relay | 24 V coil | 1 |
+| K2 | Main contactor | 24 V coil, 40 A contacts | 1 |
+| R1 | Precharge resistor | 10 Ω | 1 |
+| C1 | Motor bus capacitor | 4700 µF, 50 V | 1 |
+| R2 | Bus bleed resistor | 2.2 kΩ | 1 |
+| SW1 | Emergency stop | Mushroom push button, normally closed | 1 |
+| D1, D2 | Flyback diodes on the relay coils |  | 2 |
+| Q1, Q2 | Low-side MOSFETs switching the relay coils |  | 2 |
+| U1 | Buck converter, 12 V rail | 24 V to 12 V, 3 A | 1 |
+| U2 | Buck converter, 5 V rail | 24 V to 5 V, 3 A | 1 |
+| U3 | Linear regulator, 3.3 V rail | 5 V to 3.3 V, 1 A | 1 |
+| U4 | Microcontroller | ESP32 | 1 |
+| U5 | Battery under-voltage comparator | Off below 21 V, on above 23 V | 1 |
+| U6 | Safety logic | Gates the relay coils, commands the brake | 1 |
+| U11 to U16 | Motor drivers | H-bridge, 24 V, 15 A | 6 |
+| M1 to M6 | Hub motors | 24 V, 100 W, 6 N·m, 100 RPM | 6 |
+| J1 | Rail connectors to the other subsystems | M12; 12 V, 5 V, 3.3 V, ground | 1 |
+
 ## Numbers behind the design
 
 | Quantity | Calculation | Result |
