@@ -1,0 +1,90 @@
+* ============================================================
+* ACC2N_AGV_0.1a - Electrical/Electronics - AGV POWER CIRCUIT
+* battery -> main fuse -> { logic fuse -> 12 V / 5 V / 3.3 V rails }
+*                         { E-stop loop -> precharge + main contactor -> motor bus
+*                           -> 6 x (fuse + H-bridge driver + hub motor) }
+* The testbench that includes this file must drive these nodes:
+*   bp      battery open-circuit voltage
+*   estop   1 = E-stop released (contact closed), 0 = pressed
+*   pre_en, main_en, drv_en   ESP32 outputs (0/1)
+*   duty_l, duty_r (0..1), dir_l, dir_r (1 = forward)
+*   tl      extra load torque per wheel in N.m (slope)
+* ============================================================
+
+* ---- battery: 7S Li-ion, 25.9 V nominal, 20 Ah, 50 mOhm internal ----
+Rint bp b0 50m
+Vib  b0 batt 0
+
+* ---- F1 main fuse 40 A ----
+XF1 batt vmain FUSE inom=40
+
+* ---- logic supply: F2 5 A, then the three rails (always on, NOT cut by the E-stop) ----
+XF2  vmain vlogic FUSE inom=5
+XU12 vlogic v12 0 BUCKAVG vset=12
+XU5  vlogic v5  0 BUCKAVG vset=5
+XU33 v5 v33 0 LDO
+C33  v33 0 22u
+Rl12 v12 0 6      ; 2.0 A : camera gimbal 1.5 A + WiFi/LoRa radios 0.5 A
+Rl5  v5  0 6.25   ; 0.8 A : 2 LIDAR, 6 hall encoders, 2 HX711, current monitor
+Rl33 v33 0 8.25   ; 0.4 A : ESP32 (WiFi transmit peaks) + IMU
+
+* ---- battery under-voltage lockout: opens contactors below 21 V, allows again above 23 V ----
+Ruvf batt uvs 10k
+Cuvf uvs 0 1u
+Vuv  u1 0 1
+Suv  u1 uvok uvs 0 SWUV
+Ruvp uvok 0 1k
+
+* ---- E-stop safety loop: NC mushroom switch feeds both contactor coils ----
+Sest  vlogic safe estop 0 SWL
+Rsafe safe 0 100k
+Bbrk  brk 0 V = max(u(10 - v(safe)), 1 - u(v(uvok)-0.5))  ; loop dead or battery low -> drivers short the motors (dynamic brake)
+
+* ---- precharge relay (10 Ohm) and main contactor onto the motor bus ----
+Bgpre  gpre  0 V = u(v(pre_en)-0.5)*u(v(uvok)-0.5)
+Bgmain gmain 0 V = u(v(main_en)-0.5)*u(v(uvok)-0.5)
+Spre   kpre_lo  0 gpre  0 SWL
+Smain  kmain_lo 0 gmain 0 SWL
+Rpre   vmain vpre 10
+XKpre  safe kpre_lo  vpre  vbus CONTACTOR
+XKmain safe kmain_lo vmain vbus CONTACTOR
+Cbus   vbus cb1 4700u
+Rcbus  cb1 0 20m
+Rbleed vbus 0 2.2k
+
+
+* ---- 6 drive channels: 10 A fuse + H-bridge (averaged model, switching detail is in tb_driver.cir) + hub motor. 1-3 left side, 4-6 right side ----
+XF11 vbus vm1 FUSE inom=10
+XH1  vm1 0 a1 b1 duty_l dir_l drv_en brk HBRIDGE_AVG
+XM1  a1 b1 w1 tl im1 MOTOR
+XF12 vbus vm2 FUSE inom=10
+XH2  vm2 0 a2 b2 duty_l dir_l drv_en brk HBRIDGE_AVG
+XM2  a2 b2 w2 tl im2 MOTOR
+XF13 vbus vm3 FUSE inom=10
+XH3  vm3 0 a3 b3 duty_l dir_l drv_en brk HBRIDGE_AVG
+XM3  a3 b3 w3 tl im3 MOTOR
+XF14 vbus vm4 FUSE inom=10
+XH4  vm4 0 a4 b4 duty_r dir_r drv_en brk HBRIDGE_AVG
+XM4  a4 b4 w4 tl im4 MOTOR
+XF15 vbus vm5 FUSE inom=10
+XH5  vm5 0 a5 b5 duty_r dir_r drv_en brk HBRIDGE_AVG
+XM5  a5 b5 w5 tl im5 MOTOR
+XF16 vbus vm6 FUSE inom=10
+XH6  vm6 0 a6 b6 duty_r dir_r drv_en brk HBRIDGE_AVG
+XM6  a6 b6 w6 tl im6 MOTOR
+
+* ---- measurement helpers (1 ms low-pass so PWM ripple does not hide the averages) ----
+Bib  ibr 0 V = i(Vib)
+Rfb  ibr ibat 1k
+Cfb  ibat 0 1u
+Rf1  im1 im1f 1k
+Cf1  im1f 0 1u
+Rf3  im3 im3f 1k
+Cf3  im3f 0 1u
+Rf4  im4 im4f 1k
+Cf4  im4f 0 1u
+Brp1 rpm1 0 V = v(w1)*9.5493
+Brp3 rpm3 0 V = v(w3)*9.5493
+Brp4 rpm4 0 V = v(w4)*9.5493
+.save v(batt) v(vbus) v(v12) v(v5) v(v33) v(ibat) v(im1f) v(im3f) v(im4f)
+.save v(rpm1) v(rpm3) v(rpm4) v(safe) v(uvok) v(estop) v(duty_l) v(duty_r) v(tl)

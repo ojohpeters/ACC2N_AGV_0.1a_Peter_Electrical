@@ -1,0 +1,120 @@
+* ============================================================
+* ACC2N_AGV_0.1a - Electrical/Electronics - model library
+* Behavioural building blocks used by the power-circuit netlist
+* ============================================================
+
+* ---- switch / diode models ----
+.model SWP    sw(vt=0.5 vh=0.1 ron=10m roff=1meg)    ; power MOSFET (10 mOhm Rds_on)
+.model SWL    sw(vt=0.5 vh=0.1 ron=0.1 roff=10meg)   ; small-signal switch / E-stop contact
+.model SWK    sw(vt=0.12 vh=0.04 ron=2m roff=10meg)  ; contactor contact: pull-in 0.16 A, drop-out 0.08 A
+.model SWFUSE sw(vt=-0.5 vh=0.6 ron=5m roff=10meg)   ; latching fuse element (never re-closes)
+.model SWUV   sw(vt=22 vh=1 ron=1 roff=10meg)        ; under-voltage comparator: off < 21 V, on > 23 V
+.model SWHYS  sw(vt=0 vh=1 ron=20m roff=1meg)        ; hysteretic buck switch
+.model DBODY  d(is=1e-9 rs=10m n=1.2)                ; MOSFET body diode
+.model DSCH   d(is=1e-6 rs=15m n=1.05)               ; Schottky freewheel diode
+.model DFW    d(is=1e-9 rs=0.1 n=1.5 cjo=100p)                ; coil flyback diode
+
+* ---- FUSE: opens when normalised I^2t heat exceeds 1.1, then stays open ----
+* heat settles at (I/inom)^2, so the fuse carries inom forever and blows above ~1.05 x inom.
+* tau is the thermal time constant. It is shortened (50 ms) so faults fit in a short simulation;
+* a real blade/MIDI fuse is slower, the order of events is the same.
+.subckt FUSE a b params: inom=10 tau=50m
+Vs a m 0
+Sf m b 0 h SWFUSE on
+Bh 0 h I = (i(Vs)/{inom})*(i(Vs)/{inom})
+Rh h 0 1
+Ch h 0 {tau}
+.ends
+
+* ---- CONTACTOR / relay: 24 V coil (100 Ohm, 0.5 H) + flyback diode, one power contact ----
+.subckt CONTACTOR c1 c2 p1 p2
+Vsc c1 x 0
+Rc  x y 100
+Lc  y c2 0.5
+Dfw c2 c1 DFW
+Cw  c1 c2 1n
+Bs  s 0 V = i(Vsc)
+Sk  p1 p2 s 0 SWK
+.ends
+
+* ---- HUB MOTOR: 24 V, 100 W, 6 N.m, 100 RPM (brushed-DC equivalent of the brushless hub motor) ----
+* K = 6 N.m / 4.17 A = 1.44 ; R = (24 - K*10.47 rad/s) / 4.17 A = 2.14 Ohm
+* J = share of 80 kg vehicle reflected to one wheel = (80/6) * 0.15^2 = 0.30 kg.m^2
+* tr = rolling resistance per wheel on flat = 80*9.81*0.05*0.15/6 = 0.98 N.m
+* Ports: ma mb electrical, w = speed (1 V = 1 rad/s), tl = extra load torque (1 V = 1 N.m), im = current (1 V = 1 A)
+.subckt MOTOR ma mb w tl im params: R=2.14 L=2m K=1.44 J=0.30 B=0.02 tr=0.98
+Vsm  ma m1 0
+Rm   m1 m2 {R}
+Lm   m2 m3 {L}
+Bemf m3 mb V = {K}*v(w)
+Btq  0 w I = {K}*i(Vsm) - v(tl) - {tr}*tanh(v(w)/0.2) - {B}*v(w)
+Cj   w 0 {J}
+Rj   w 0 1e9
+Bim  im 0 V = i(Vsm)
+.ends
+
+* ---- MOTOR DRIVER: one H-bridge channel (24 V, 15 A class), 4 MOSFETs + body diodes ----
+* duty 0..1 compared with shared triangle carrier, dir 1 = forward, en = driver enable,
+* brk = 1 turns both low-side MOSFETs on (motor shorted = dynamic brake).
+.subckt HBRIDGE vp gnd a b duty dir en brk tri
+Bha ha 0 V = u(v(en)-0.5)*(1-u(v(brk)-0.5))*u(v(dir)-0.5)*u(v(duty)-v(tri))
+Bhb hb 0 V = u(v(en)-0.5)*(1-u(v(brk)-0.5))*(1-u(v(dir)-0.5))*u(v(duty)-v(tri))
+Bla la 0 V = u(v(brk)-0.5) + (1-u(v(brk)-0.5))*u(v(en)-0.5)*(1-u(v(dir)-0.5)*u(v(duty)-v(tri)))
+Blb lb 0 V = u(v(brk)-0.5) + (1-u(v(brk)-0.5))*u(v(en)-0.5)*(1-(1-u(v(dir)-0.5))*u(v(duty)-v(tri)))
+Sha vp a ha 0 SWP
+Sla a gnd la 0 SWP
+Shb vp b hb 0 SWP
+Slb b gnd lb 0 SWP
+Dha a vp DBODY
+Dla gnd a DBODY
+Dhb b vp DBODY
+Dlb gnd b DBODY
+Cdec vp gnd 10u
+.ends
+
+* ---- MOTOR DRIVER (averaged model): the same H-bridge without the 20 kHz switching, for long runs ----
+* output = duty * bus voltage (sign from dir), bus current = duty * motor current (Vs reads it reversed).
+* en = 0 -> outputs open (coast). brk = 1 -> motor shorted through the low-side MOSFETs.
+.subckt HBRIDGE_AVG vp gnd a b duty dir en brk
+Bm  m 0 V = u(v(en)-0.5)*(1-u(v(brk)-0.5))*(2*u(v(dir)-0.5)-1)*min(1,max(0,v(duty)))
+Bo  a x V = v(m)*max(0,v(vp,gnd))
+Vs  x y 0
+Rs  y z1 20m
+Lo  z1 z 2u
+Bon on 0 V = min(1, u(v(en)-0.5) + u(v(brk)-0.5))
+Sen z b on 0 SWP
+Bi  vp gnd I = -v(m)*i(Vs)*min(1,max(0,v(vp,gnd)/0.5))
+Dcl gnd vp DBODY
+Rcl vp gnd 100k
+Cdec vp gnd 10u
+.ends
+
+* ---- BUCK (switching model): hysteretic current-mode step-down converter ----
+* outer loop: iref = kp*(vset - vout); inner loop: inductor current held within +/- di of iref
+.subckt BUCKSW in out gnd params: vset=12 L=47u C=220u esr=20m di=0.25 ilim=5 kp=50 tss=2m
+Ssw   in sw ctl gnd SWHYS
+D1    gnd sw DSCH
+Vil   sw s1 0
+L1    s1 s2 {L}
+Rdcr  s2 out 30m
+Cout  out c1 {C}
+Resr  c1 gnd {esr}
+Bref  iref gnd V = min({ilim}, max(0, {kp}*({vset}*min(1,time/{tss}) - v(out,gnd))))
+Bctl  ctl gnd V = (v(iref,gnd) - i(Vil))/{di}
+.ends
+
+* ---- BUCK (averaged model): same converter without the switching ripple, for long runs ----
+* regulated output, input draws constant power: Iin = Vout*Iout/(eff*Vin)
+.subckt BUCKAVG in out gnd params: vset=12 eff=0.9 tss=5m
+Bo  o1 gnd V = min({vset}, max(0, v(in,gnd)-1.5)) * min(1, time/{tss})
+Vso o1 o2 0
+Ro  o2 out 20m
+Co  out gnd 220u
+Bi  in gnd I = v(out,gnd)*i(Vso)/({eff}*max(v(in,gnd),3))
+.ends
+
+* ---- LDO: 5 V -> 3.3 V linear regulator, 1 A limit ----
+.subckt LDO in out gnd params: vset=3.3 ilim=1
+Bp in out I = min({ilim}, max(0, 200*({vset}-v(out,gnd)))) * min(1, max(0, v(in,out)/0.2))
+Rq in gnd 1meg
+.ends

@@ -1,0 +1,27 @@
+* TEST 2 - faults: shorted motor 3 blows only its own fuse; then battery runs down below 21 V
+.include lib.cir
+.include agv_power.cir
+Vocv  bp 0      PWL(0 25.9 2.0 25.9 3.5 20.0)
+Vest  estop 0 1
+Vpre  pre_en 0  PWL(0 0 0.1 0 0.1001 1)
+Vmain main_en 0 PWL(0 0 0.3 0 0.3001 1)
+Vdrv  drv_en 0  PWL(0 0 0.45 0 0.4501 1)
+Vdl   duty_l 0  PWL(0 0 0.5 0 1.0 0.45)
+Vdr   duty_r 0  PWL(0 0 0.5 0 1.0 0.45)
+Vdirl dir_l 0 1
+Vdirr dir_r 0 1
+Vtl   tl 0 0
+* fault: motor 3 cable shorts terminal-to-terminal (0.1 Ohm) at t = 1.5 s
+Vflt  flt 0     PWL(0 0 1.5 0 1.5001 1)
+Sflt  a3 f3 flt 0 SWP
+Rflt  f3 b3 0.09
+.options reltol=2e-3 abstol=1e-9 vntol=1e-5 method=gear
+.tran 200u 4.0 0 100u
+.control
+set wr_singlescale
+set wr_vecnames
+run
+linearize
+wrdata out/fault.txt v(batt) v(vbus) v(v12) v(v5) v(v33) v(ibat) v(im1f) v(im3f) v(rpm1) v(rpm3) v(uvok)
+.endc
+.end

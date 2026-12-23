@@ -1,0 +1,31 @@
+* TEST 3 - the three rails with the SWITCHING buck models:
+* start-up at full battery, load steps, then battery falls 29.4 V -> 21 V
+.include lib.cir
+Vbat  vin 0 PWL(0 29.4 20m 29.4 24m 21)
+XU12  vin v12 0 BUCKSW vset=12 L=47u
+XU5   vin v5  0 BUCKSW vset=5  L=33u
+XU33  v5 v33 0 LDO
+C33   v33 0 22u
+* base loads + switched extra loads (camera gimbal slewing, LIDARs on, WiFi transmit burst)
+Rl12  v12 0 12
+Rl5   v5  0 10
+Rl33  v33 0 33
+V12s  s12 0 PWL(0 0 8m 0 8.01m 1 14m 1 14.01m 0)
+V5s   s5  0 PWL(0 0 10m 0 10.01m 1 16m 1 16.01m 0)
+V33s  s33 0 PWL(0 0 12m 0 12.01m 1 18m 1 18.01m 0)
+S12   v12 x12 s12 0 SWL
+Rx12  x12 0 5.9
+S5    v5  x5  s5 0 SWL
+Rx5   x5  0 4.9
+S33   v33 x33 s33 0 SWL
+Rx33  x33 0 8.1
+.save v(vin) v(v12) v(v5) v(v33) i(Vbat)
+.tran 1u 30m 0 100n
+.control
+set wr_singlescale
+set wr_vecnames
+run
+linearize
+wrdata out/rails.txt v(vin) v(v12) v(v5) v(v33)
+.endc
+.end

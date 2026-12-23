@@ -1,0 +1,26 @@
+* TEST 1 - full mission: power-up, precharge, drive on flat, climb 15 deg, spin turn, E-stop
+.include lib.cir
+.include agv_power.cir
+Vocv  bp 0 25.9
+Vest  estop 0   PWL(0 1 4.2 1 4.2001 0)
+Vpre  pre_en 0  PWL(0 0 0.1 0 0.1001 1)
+Vmain main_en 0 PWL(0 0 0.3 0 0.3001 1)
+Vdrv  drv_en 0  PWL(0 0 0.45 0 0.4501 1)
+* left side: flat cruise, climb, flat, stop, forward again for the spin turn, then cruise
+Vdl   duty_l 0  PWL(0 0 0.5 0 1.0 0.45 1.5 0.45 1.7 0.78 2.3 0.78 2.5 0.45 2.7 0 3.0 0 3.2 0.3 3.6 0.3 3.9 0.45)
+Vdr   duty_r 0  PWL(0 0 0.5 0 1.0 0.45 1.5 0.45 1.7 0.78 2.3 0.78 2.5 0.45 2.7 0 3.0 0 3.2 0.3 3.6 0.3 3.68 0 3.72 0 3.9 0.45)
+Vdirl dir_l 0 1
+* right side reverses between 2.95 s and 3.7 s -> turn on the spot
+Vdirr dir_r 0   PWL(0 1 2.95 1 2.9501 0 3.7 0 3.7001 1)
+* slope torque: 80 kg * 9.81 * sin(15 deg) * 0.15 m / 6 wheels = 5.07 N.m
+Vtl   tl 0      PWL(0 0 1.5 0 1.7 5.07 2.3 5.07 2.5 0)
+.options reltol=2e-3 abstol=1e-9 vntol=1e-5 method=gear
+.tran 200u 5.0 0 100u
+.control
+set wr_singlescale
+set wr_vecnames
+run
+linearize
+wrdata out/system.txt v(batt) v(vbus) v(v12) v(v5) v(v33) v(ibat) v(im1f) v(im4f) v(rpm1) v(rpm4) v(safe) v(estop) v(duty_l) v(tl)
+.endc
+.end

@@ -1,0 +1,20 @@
+* TEST 4 - one motor-driver channel close up: 20 kHz PWM at the H-bridge and the motor current
+.include lib.cir
+Vbus vbus 0 25.9
+Vtri tri 0 PULSE(0 1 0 24.999u 24.999u 1n 50u)
+Vd   duty 0 0.6
+Vdir dir 0 1
+Ven  en 0 1
+Vbrk brk 0 0
+Vtl  tl 0 5.07
+XH1  vbus 0 a b duty dir en brk tri HBRIDGE
+* small inertia so the motor runs up from rest inside 60 ms
+XM1  a b w tl im MOTOR J=0.003
+.tran 0.2u 60m 0 0.2u uic
+.control
+set wr_singlescale
+set wr_vecnames
+run
+wrdata out/driver.txt v(a) v(b) v(im) v(w) v(tri) v(duty)
+.endc
+.end

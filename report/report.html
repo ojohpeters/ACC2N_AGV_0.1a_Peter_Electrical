@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ACC2N_AGV_0.1a - Electrical / Electronics report</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1a1a1a; margin: 0; }
+  h1 { font-size: 17pt; margin: 0 0 8pt; color: #12355b; border-bottom: 1.5pt solid #12355b; padding-bottom: 4pt; break-after: avoid; }
+  h2 { font-size: 12.5pt; margin: 14pt 0 5pt; color: #12355b; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ul { margin: 0 0 7pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  section { break-before: page; }
+  figure { margin: 8pt 0; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; border: 0.5pt solid #999; }
+  figcaption { font-size: 9pt; color: #444; margin-top: 3pt; }
+  table.keep { break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 9pt; font-size: 9.5pt; }
+  th, td { border: 0.5pt solid #888; padding: 3.5pt 5pt; text-align: left; vertical-align: top; }
+  th { background: #e6edf5; }
+  tr { break-inside: avoid; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; }
+
+  .cover { height: 258mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .cover .code { font-size: 32pt; font-weight: bold; color: #12355b; letter-spacing: 0.5pt; }
+  .cover .sub { font-size: 14pt; margin-top: 8pt; color: #333; }
+  .cover .rule { width: 60mm; border-top: 1.5pt solid #12355b; margin: 16mm auto; }
+  .cover dl { margin: 0 auto; width: fit-content; font-size: 13pt; text-align: left; display: grid; grid-template-columns: auto auto; gap: 8pt 14pt; }
+  .cover dt { font-weight: bold; color: #12355b; }
+  .cover dd { margin: 0; }
+  .cover .task { margin: 16mm auto 0; max-width: 135mm; font-size: 10.5pt; color: #333; }
+
+  .full img { max-height: 235mm; }
+  .tall img { max-height: 178mm; }
+  .half img { max-height: 96mm; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="code">ACC2N_AGV_0.1a</div>
+  <div class="sub">Power circuit of the autonomous ground vehicle</div>
+  <div class="rule"></div>
+  <dl>
+    <dt>Name</dt><dd>Ojoh Peter Ojochegbe</dd>
+    <dt>Department</dt><dd>Electrical / Electronics</dd>
+    <dt>GitHub</dt><dd><a href="{{GITHUB}}">{{GITHUB}}</a></dd>
+  </dl>
+  <p class="task"><b>Task:</b> Power circuit: battery, fuse, emergency stop, 12 V, 5 V and 3.3 V rails, and the motor driver. Simulate it powering the motors.</p>
+</div>
+
+<section>
+<h1>1. What I designed</h1>
+
+<p>I designed the power circuit of the 6x6 AGV, from the battery terminals to the six hub motors and the three electronics rails, and simulated it driving the motors through a full mission and through two faults.</p>
+
+<p>The circuit has two branches after the 40 A main fuse:</p>
+<ul>
+  <li><b>Electronics branch.</b> A 5 A fuse feeds a buck converter for the 12 V rail (camera gimbal, WiFi and LoRa radios) and a second buck converter for the 5 V rail (LIDARs, encoders, load-cell amplifiers). A linear regulator makes the 3.3 V rail for the ESP32 and IMU from the 5 V rail.</li>
+  <li><b>Motor branch.</b> A main contactor connects the battery to the motor bus, which has a 4700 µF capacitor. Each of the six motors has its own 10 A fuse and its own 24 V 15 A driver.</li>
+</ul>
+
+<h2>Design decisions</h2>
+<ul>
+  <li><b>The rails are taken before the contactor, the motors after it.</b> Pressing the emergency stop removes motor power, but the ESP32, radios and sensors stay alive, so the vehicle can still report telemetry and its fault state.</li>
+  <li><b>The emergency stop is hardware.</b> The mushroom switch is a normally-closed contact in series with both contactor coils. Pressing it drops the contactor whatever the firmware is doing. The ESP32 can also open the contactor (radio link lost for more than 2 s, tilt over 30 degrees), and a comparator opens it when the battery falls below 21 V and allows it again above 23 V.</li>
+  <li><b>Dynamic braking.</b> When the safety loop is dead or the battery is low, the drivers switch on both low-side MOSFETs. The motor is shorted and brakes the wheel, so the vehicle stops instead of coasting.</li>
+  <li><b>Precharge.</b> The bus capacitor is charged through 10 Ω for 0.2 s before the main contactor closes, so the contactor never closes onto an empty capacitor.</li>
+  <li><b>Fuses.</b> F1 (40 A) protects the battery and main cable. F2 (5 A) protects the electronics branch. Each motor channel has its own 10 A fuse, so one failed channel does not stop the other five.</li>
+</ul>
+
+<h2 style="break-before:page; margin-top:0">Numbers behind the design</h2>
+<table>
+  <tr><th>Quantity</th><th>Calculation</th><th>Result</th></tr>
+  <tr><td>Torque per wheel on the 15 degree ramp</td><td>80 kg × 9.81 × (sin 15° + 0.05 cos 15°) × 0.15 m ÷ 6</td><td>6.0 N·m (the motor's rated torque)</td></tr>
+  <tr><td>Wheel speed at 1.0 / 1.5 m/s</td><td>v ÷ (π × 0.3 m) × 60</td><td>63.7 / 95.5 RPM (under the 100 RPM rating)</td></tr>
+  <tr><td>Motor current at rated load</td><td>100 W ÷ 24 V</td><td>4.17 A</td></tr>
+  <tr><td>Motor constant and resistance</td><td>K = 6 N·m ÷ 4.17 A; R = (24 V − K × 10.47 rad/s) ÷ 4.17 A</td><td>1.44 N·m/A, 2.14 Ω</td></tr>
+  <tr><td>Stall current at full battery</td><td>29.4 V ÷ 2.14 Ω</td><td>13.7 A (under the 15 A driver rating)</td></tr>
+  <tr><td>All six motors at rated load</td><td>6 × 4.17 A</td><td>25 A, so F1 = 40 A</td></tr>
+  <tr><td>Electronics load</td><td>12 V × 2.0 A + 5 V × 1.2 A, 90 % efficient converters</td><td>about 33 W, 1.3 A from the battery, so F2 = 5 A</td></tr>
+  <tr><td>Battery energy</td><td>25.9 V × 20 Ah</td><td>518 Wh</td></tr>
+  <tr><td>Average power allowed for a 90 minute run</td><td>518 Wh ÷ 1.5 h</td><td>345 W</td></tr>
+  <tr><td>Power climbing at 1 m/s (worst case)</td><td>6 × 18.5 V × 4.17 A + 33 W</td><td>about 500 W, 62 minutes if it only climbed</td></tr>
+  <tr><td>Power cruising on the flat</td><td>6 × 11 V × 0.7 A + 33 W</td><td>about 80 W, over 6 hours</td></tr>
+</table>
+<p>A mission with less than about half of its time on the ramp meets the 90 minute run time in the datasheet.</p>
+
+<h2>Parts the models stand for</h2>
+<ul>
+  <li>12 V and 5 V rails: a 60 V-input buck regulator IC of 3 to 5 A (TPS5456x or LM2596HV class).</li>
+  <li>3.3 V rail: a 1 A linear regulator fed from 5 V (AMS1117-3.3 class). I chose it over a third buck converter because the IMU and the ESP32 ADC get a quieter supply and the loss is under 1 W.</li>
+  <li>Contactor: 24 V coil, 40 A contacts. Motor driver: one 24 V 15 A channel per motor.</li>
+</ul>
+</section>
+
+<section>
+<h1>2. Design screenshots</h1>
+<figure class="full">
+  <img src="img/sch_full_rot.png" alt="Full schematic">
+  <figcaption>Figure 1. Full schematic (A2 sheet, turned sideways to fit the page), drawn in KiCad 10. KiCad's electrical rules check reports 0 violations. The next pages show it in three enlarged parts.</figcaption>
+</figure>
+</section>
+
+<section>
+<figure class="tall">
+  <img src="img/sch_power.png" alt="Battery, fuses, rails and safety loop">
+  <figcaption>Figure 2. Battery, main fuse F1, precharge resistor R1 and relay K1, main contactor K2, bus capacitor C1; below them the electronics branch (F2, 12 V and 5 V buck converters, 3.3 V regulator) and the emergency-stop loop feeding both contactor coils.</figcaption>
+</figure>
+</section>
+
+<section>
+<figure>
+  <img src="img/sch_motors.png" alt="Six motor channels">
+  <figcaption>Figure 3. The six motor channels on the motor bus. Each has a 10 A fuse, a 24 V 15 A driver and a hub motor. The left three share one PWM and direction signal, the right three share another (skid steering).</figcaption>
+</figure>
+<figure>
+  <img src="img/sch_control.png" alt="Control and safety logic">
+  <figcaption>Figure 4. Control signals: the ESP32 outputs, the battery under-voltage comparator (off below 21 V, on above 23 V), the rail connector, and the safety logic that gates the contactor coils and commands the dynamic brake.</figcaption>
+</figure>
+
+</section>
+
+<section>
+<h1>3. Simulation screenshots</h1>
+<p>I simulated the circuit in ngspice with four tests. Test 1 is the main one: it shows the circuit powering the motors. The screen recording shows these tests being run.</p>
+<table>
+  <tr><th>Test</th><th>File</th><th>What it shows</th></tr>
+  <tr><td>1</td><td><code>sim/tb_system.cir</code></td><td>Power-up, precharge, drive, climb, spin turn, emergency stop</td></tr>
+  <tr><td>2</td><td><code>sim/tb_fault.cir</code></td><td>A shorted motor, then a battery running down</td></tr>
+  <tr><td>3</td><td><code>sim/tb_rails.cir</code></td><td>The three rails from full battery to empty, with load steps</td></tr>
+  <tr><td>4</td><td><code>sim/tb_driver.cir</code></td><td>One motor driver channel switching at 20 kHz</td></tr>
+</table>
+<h2>Test 1: power-up, drive, climb, spin turn, emergency stop</h2>
+<figure class="tall" style="margin-top:4pt">
+  <img src="../screenshots/sim1_full_mission.png" alt="Test 1" style="max-height:128mm">
+  <figcaption>Figure 5. Test 1, full mission.</figcaption>
+</figure>
+<ul>
+  <li>The rails are up 5 ms after the battery is connected and do not move for the rest of the run.</li>
+  <li>Precharge limits the inrush current to 3.9 A, and the bus reaches 95 % in 0.15 s.</li>
+  <li>On the 15 degree ramp each motor draws 4.3 A and the battery supplies 22 A at 24.7 V. The wheels turn at 65 RPM, which is 1.0 m/s.</li>
+  <li>Spin turn: the left side runs forward and the right side in reverse (up to +35 / −32 RPM).</li>
+  <li>Emergency stop at 4.2 s: the safety loop goes to 0 V, the battery current falls at once to the 1.3 A electronics load, and the wheels stop in 0.6 s. The rails stay at 12 V, 5 V and 3.3 V.</li>
+</ul>
+</section>
+
+<section>
+<h2 style="margin-top:0">Test 2: shorted motor, then low battery</h2>
+<figure class="half">
+  <img src="../screenshots/sim2_faults.png" alt="Test 2">
+  <figcaption>Figure 6. Test 2, faults.</figcaption>
+</figure>
+<ul>
+  <li>A short across motor 3 pulls the battery current to 39.5 A. The motor 3 fuse opens in about 5 ms. The 40 A main fuse does not open and the other five motors keep running.</li>
+  <li>The battery is then run down. At 21.0 V the contactor opens, the drivers brake, and the wheels stop in 0.6 s. The rails still regulate with the battery at 20 V.</li>
+</ul>
+
+<h2>Test 3: the rails from full battery to empty</h2>
+<figure class="half">
+  <img src="../screenshots/sim3_rails.png" alt="Test 3" style="max-height:88mm">
+  <figcaption>Figure 7. Test 3, switching models of the converters.</figcaption>
+</figure>
+<p>Load steps on each rail while the battery falls from 29.4 V to 21 V. Worst deviation: 12 V rail −0.5 %, 5 V rail −0.8 %, 3.3 V rail −0.1 %.</p>
+</section>
+
+<section>
+<h2 style="margin-top:0">Test 4: motor driver close up</h2>
+<figure class="half">
+  <img src="../screenshots/sim4_motor_driver.png" alt="Test 4" style="max-height:100mm">
+  <figcaption>Figure 8. Test 4, one H-bridge channel.</figcaption>
+</figure>
+<p>One driver channel switching at 20 kHz with the motor loaded to the ramp torque: 4.3 A average with 0.15 A of ripple.</p>
+
+</section>
+
+<section>
+<h2 style="margin-top:0">Interactive model</h2>
+<p>I also built a reduced version of the circuit (one motor per side) in Falstad CircuitJS, an online circuit simulator. It runs live: the E-stop, the contactor and driver inputs, the direction inputs, the speed slider, the battery-voltage slider and a motor fault switch can all be operated while it runs. The screen recording shows it being operated.</p>
+<figure>
+  <img src="../screenshots/falstad_interactive.png" alt="Interactive model" style="max-height:92mm">
+  <figcaption>Figure 9. Interactive model running at 60 % duty: 15.3 V at each motor, 2.7 A, 64 RPM.</figcaption>
+</figure>
+<table>
+  <tr><th>Action</th><th>Result in the model</th></tr>
+  <tr><td>PRE_EN, MAIN_EN, DRV_EN to H</td><td>Precharge through 10 Ω, main contactor closes when the bus reaches 95 % of battery voltage, drivers enabled 10 ms later</td></tr>
+  <tr><td>Full speed forward</td><td>4.3 A per motor, 103 RPM, 10.5 A from the battery</td></tr>
+  <tr><td>E-stop</td><td>Contactor opens, motors brake to a stop in about 0.6 s, rails stay at 12 V, 5 V and 3.3 V</td></tr>
+  <tr><td>Battery below 21 V</td><td>Contactor opens and motors brake; allowed again above 23 V</td></tr>
+  <tr><td>0.5 Ω short across the left motor</td><td>43 A; the 10 A motor fuse opens in about 0.2 s, the 40 A main fuse holds, the right motor keeps running</td></tr>
+</table>
+<p>The model is simplified so that it runs in real time: two motors, an averaged PWM stage, ideal switches for the bridge MOSFETs, and the precharge timing done by a comparator and a delay in place of the ESP32 firmware. The design values come from the schematic and the ngspice tests above.</p>
+
+<h2 style="break-before:page; margin-top:0">Limits of the model</h2>
+<ul>
+  <li><b>Brushed DC motor model.</b> The simulator has no brushless hub motor, so each motor is a 24 V DC motor model with the same voltage, power, torque and speed, driven by an H-bridge. The real brushless motor needs a three-phase bridge of the same rating.</li>
+  <li><b>Averaged converters in the long tests.</b> Tests 1 and 2 use averaged models of the drivers and buck converters so that five seconds can be simulated. The switching behaviour is shown in Tests 3 and 4.</li>
+  <li><b>Fuses are faster than real ones.</b> The fuse model uses a 50 ms thermal time constant so that a fault fits in a short run. In the real circuit the driver's own over-current limit acts first and the fuse is the backup.</li>
+  <li><b>Wheels are independent.</b> Each wheel carries one sixth of the vehicle and is not coupled to the others through the ground, which is why wheel 3 stops alone in Test 2.</li>
+  <li><b>Open-loop speed.</b> The PWM duty is set by hand in the test. Speed control with encoder feedback is the Mechatronics task.</li>
+  <li><b>Holding on the ramp.</b> Dynamic braking slows the vehicle but cannot hold it still on a slope. A parking brake would be needed for that.</li>
+</ul>
+
+</section>
+
+<section>
+<h1>4. Software used</h1>
+<table class="keep">
+  <tr><th>Software</th><th>Used for</th></tr>
+  <tr><td>KiCad 10.0.9</td><td>Schematic and electrical rules check</td></tr>
+  <tr><td>ngspice 47</td><td>Circuit simulation</td></tr>
+  <tr><td>Python 3 with numpy and matplotlib</td><td>Plotting the simulation results; generating the schematic file</td></tr>
+  <tr><td>Falstad CircuitJS 5.0.6</td><td>Interactive model</td></tr>
+  <tr><td>SimpleScreenRecorder</td><td>Screen recording</td></tr>
+  <tr><td>Git and GitHub</td><td>Repository</td></tr>
+</table>
+<p><b>Sources:</b> the ACC2N_AGV_0.1a project brief and datasheet (all vehicle, battery and motor figures); KiCad and ngspice user manuals.{{HELP}}</p>
+</section>
+
+</body>
+</html>
