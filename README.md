@@ -4,7 +4,7 @@
 **Department:** Electrical / Electronics
 **Task:** Power circuit: battery, fuse, emergency stop, 12 V, 5 V and 3.3 V rails, and the motor driver. Simulate it powering the motors.
 **Report:** [ACC2N_AGV_0.1a_Peter_Electrical.pdf](ACC2N_AGV_0.1a_Peter_Electrical.pdf)  
-**Screen recording:** link to be added
+**Screen recording:** [screen_recording.mp4](screen_recording.mp4) (2 min 53 s: schematic, interactive model, ngspice run and results)
 
 ## What I designed
 
